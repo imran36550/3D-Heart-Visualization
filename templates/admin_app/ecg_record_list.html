@@ -1,0 +1,73 @@
+{% extends 'base.html' %}
+{% block title %}ECG Records{% endblock %}
+{% block content %}
+<div class="page-header">
+ <div class="container">
+ <h1 class="page-title mb-0">ECG Records</h1>
+ <p class="page-subtitle">All patient ECG submissions for analysis</p>
+ </div>
+</div>
+<div class="container pb-5">
+ <div class="card">
+ <div class="card-body p-0">
+ <div class="table-responsive">
+ <table class="table table-hover mb-0">
+ <thead>
+ <tr>
+ <th>#</th>
+ <th>Patient</th>
+ <th>File</th>
+ <th>Uploaded</th>
+ <th>Status</th>
+ <th>Class</th>
+ <th>HR</th>
+ <th>Heart Region</th>
+ <th>Actions</th>
+ </tr>
+ </thead>
+ <tbody>
+ {% for rec in records %}
+ <tr>
+ <td class="mono small text-muted-custom">{{ rec.pk }}</td>
+ <td>{{ rec.user.get_full_name|default:rec.user.username }}</td>
+ <td class="small"><i class="bi bi-file-earmark text-cyan me-1"></i>{{ rec.original_filename }}</td>
+ <td class="text-muted-custom small">{{ rec.upload_date|date:"M d, Y" }}</td>
+ <td><span class="status-badge badge-{{ rec.status }}">{{ rec.status|capfirst }}</span></td>
+ <td>
+ {% if rec.prediction %}
+ <span class="status-badge cls-{{ rec.prediction.predicted_class }}">{{ rec.prediction.get_class_label }}</span>
+ {% else %}<span class="text-muted-custom">—</span>{% endif %}
+ </td>
+ <td>
+ {% if rec.prediction %}<span class="mono text-cyan">{{ rec.prediction.heart_rate }}</span>
+ {% else %}—{% endif %}
+ </td>
+ <td class="small text-muted-custom">
+ {% if rec.prediction %}{{ rec.prediction.get_region_label }}{% else %}—{% endif %}
+ </td>
+ <td>
+ <div class="d-flex gap-1">
+ <a href="{% url 'analyze_ecg' rec.pk %}" class="btn btn-sm btn-outline-neon"
+ title="Analyze"><i class="bi bi-search"></i></a>
+ {% if rec.status == 'completed' %}
+ <a href="{% url 'heart_visualization' rec.pk %}" class="btn btn-sm btn-neon-purple"
+ title="3D Heart"><i class="bi bi-heart-pulse"></i></a>
+ <a href="{% url 'ar_visualization' rec.pk %}" class="btn btn-sm"
+ style="background:rgba(0,255,231,0.1);color:var(--accent-cyan);border:1px solid rgba(0,255,231,0.3);"
+ title="AR"><i class="bi bi-badge-ar"></i></a>
+ {% endif %}
+ </div>
+ </td>
+ </tr>
+ {% empty %}
+ <tr>
+ <td colspan="9" class="text-center py-4 text-muted-custom">No ECG records yet.</td>
+ </tr>
+ {% endfor %}
+ </tbody>
+ </table>
+ </div>
+ </div>
+ </div>
+</div>
+{% endblock %}

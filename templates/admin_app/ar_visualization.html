@@ -1,0 +1,1031 @@
+{% extends 'base.html' %}
+{% block title %}AR ECG Simulation — Patient {{ record.user.username }}{% endblock %}
+{% block extra_css %}
+<style>
+    body,
+    html {
+        margin: 0;
+        overflow: hidden;
+        background: #020c1b;
+    }
+
+    /* Split view layout */
+    #ar-split-container {
+        position: fixed;
+        inset: 0;
+        display: flex;
+        z-index: 1;
+    }
+
+    #ar-heart-panel {
+        flex: 1;
+        position: relative;
+        min-width: 0;
+        border-right: 1px solid rgba(0, 255, 231, 0.15);
+    }
+
+    #ar-ecg-panel {
+        width: 42%;
+        min-width: 380px;
+        position: relative;
+        background: #040d18;
+        display: flex;
+        flex-direction: column;
+        overflow-y: auto;
+    }
+
+    /* Top overlay */
+    #ar-overlay {
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        z-index: 20;
+        padding: 0.8rem 1.5rem;
+        background: linear-gradient(to bottom, rgba(2, 12, 27, 0.95) 60%, transparent);
+    }
+
+    /* AR canvas */
+    #ar-canvas {
+        width: 100%;
+        height: 100%;
+        display: block;
+    }
+
+    /* ECG Monitor Styling */
+    .ecg-monitor {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        padding: 0.8rem;
+    }
+
+    .monitor-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0.5rem 0.8rem;
+        margin-bottom: 0.5rem;
+        border-bottom: 1px solid rgba(0, 255, 231, 0.15);
+    }
+
+    .monitor-title {
+        font-size: 0.85rem;
+        font-weight: 700;
+        color: var(--accent-cyan);
+        text-transform: uppercase;
+        letter-spacing: 0.12em;
+        font-family: 'JetBrains Mono', monospace;
+    }
+
+    .monitor-status {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+    }
+
+    .status-dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: #00ff66;
+        animation: blink-dot 1.2s infinite;
+    }
+
+    @keyframes blink-dot {
+
+        0%,
+        100% {
+            opacity: 1;
+        }
+
+        50% {
+            opacity: 0.3;
+        }
+    }
+
+    /* Vital Signs Grid */
+    .vitals-grid {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 0.5rem;
+        padding: 0.5rem 0.3rem;
+        margin-bottom: 0.5rem;
+    }
+
+    .vital-card {
+        background: rgba(0, 0, 0, 0.4);
+        border-radius: 10px;
+        padding: 0.6rem 0.5rem;
+        text-align: center;
+        position: relative;
+        border: 1px solid rgba(255, 255, 255, 0.05);
+        overflow: hidden;
+    }
+
+    .vital-card::before {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: 2px;
+    }
+
+    .vital-card.hr::before {
+        background: #00ff66;
+    }
+
+    .vital-card.spo2::before {
+        background: #00ccff;
+    }
+
+    .vital-card.rr::before {
+        background: #ffaa00;
+    }
+
+    .vital-card.bp::before {
+        background: #ff5577;
+    }
+
+    .vital-val {
+        font-size: 1.5rem;
+        font-weight: 800;
+        font-family: 'JetBrains Mono', monospace;
+        line-height: 1.1;
+    }
+
+    .vital-label {
+        font-size: 0.6rem;
+        color: var(--text-secondary);
+        text-transform: uppercase;
+        letter-spacing: 0.1em;
+        margin-top: 0.15rem;
+    }
+
+    .vital-unit {
+        font-size: 0.55rem;
+        color: var(--text-secondary);
+        font-family: 'JetBrains Mono', monospace;
+    }
+
+    /* ECG Trace Canvas */
+    .ecg-trace-container {
+        flex: 1;
+        position: relative;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 0.3rem;
+    }
+
+    .ecg-lead {
+        flex: 0 0 120px; /* Force minimum height */
+        position: relative;
+        height: 120px;
+        background: rgba(0, 10, 0, 0.5);
+        border-radius: 8px;
+        border: 1px solid rgba(0, 255, 100, 0.1);
+        overflow: hidden;
+    }
+
+    .ecg-lead canvas {
+        width: 100%;
+        height: 100%;
+        display: block;
+        position: relative;
+        z-index: 5;
+    }
+
+    .ecg-lead-label {
+        position: absolute;
+        top: 0.3rem;
+        left: 0.5rem;
+        font-size: 0.7rem;
+        font-weight: 700;
+        color: rgba(0, 255, 100, 0.7);
+        font-family: 'JetBrains Mono', monospace;
+        z-index: 2;
+    }
+
+    .ecg-lead-scale {
+        position: absolute;
+        bottom: 0.3rem;
+        right: 0.5rem;
+        font-size: 0.55rem;
+        color: rgba(0, 255, 100, 0.4);
+        font-family: 'JetBrains Mono', monospace;
+    }
+
+    /* Grid lines on ECG */
+    .ecg-grid {
+        position: absolute;
+        inset: 0;
+        background-image:
+            linear-gradient(rgba(0, 80, 0, 0.15) 1px, transparent 1px),
+            linear-gradient(90deg, rgba(0, 80, 0, 0.15) 1px, transparent 1px),
+            linear-gradient(rgba(0, 50, 0, 0.08) 1px, transparent 1px),
+            linear-gradient(90deg, rgba(0, 50, 0, 0.08) 1px, transparent 1px);
+        background-size: 25px 25px, 25px 25px, 5px 5px, 5px 5px;
+    }
+
+    /* Prediction banner */
+    .prediction-banner {
+        padding: 0.5rem 0.8rem;
+        margin: 0.3rem;
+        border-radius: 8px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+    }
+
+    .prediction-banner.normal {
+        background: rgba(0, 255, 100, 0.08);
+        border: 1px solid rgba(0, 255, 100, 0.2);
+    }
+
+    .prediction-banner.abnormal {
+        background: rgba(255, 50, 80, 0.08);
+        border: 1px solid rgba(255, 50, 80, 0.2);
+    }
+
+    /* Controls */
+    #ar-controls {
+        position: fixed;
+        bottom: 1rem;
+        left: 50%;
+        z-index: 20;
+        display: flex;
+        gap: 0.5rem;
+        flex-wrap: wrap;
+        justify-content: center;
+    }
+
+    .ctrl-btn {
+        background: rgba(0, 255, 231, 0.08);
+        border: 1px solid rgba(0, 255, 231, 0.25);
+        color: var(--accent-cyan);
+        font-size: 0.75rem;
+        padding: 0.35rem 0.8rem;
+        border-radius: 20px;
+        cursor: pointer;
+        font-weight: 600;
+        transition: all 0.2s;
+        white-space: nowrap;
+        font-family: 'Outfit', sans-serif;
+    }
+
+    .ctrl-btn:hover {
+        background: rgba(0, 255, 231, 0.18);
+    }
+
+    .ctrl-btn.active {
+        background: rgba(0, 255, 231, 0.25);
+        color: #fff;
+    }
+
+    .ctrl-btn.purple {
+        background: rgba(153, 102, 255, 0.08);
+        border-color: rgba(153, 102, 255, 0.25);
+        color: var(--accent-purple);
+    }
+
+    .ctrl-btn.purple:hover,
+    .ctrl-btn.purple.active {
+        background: rgba(153, 102, 255, 0.25);
+    }
+
+    .ctrl-btn.red {
+        background: rgba(255, 50, 80, 0.08);
+        border-color: rgba(255, 50, 80, 0.25);
+        color: #ff6677;
+    }
+
+    .ctrl-btn.red:hover,
+    .ctrl-btn.red.active {
+        background: rgba(255, 50, 80, 0.25);
+    }
+
+    /* WebXR button area */
+    #ar-xr-area {
+        position: fixed;
+        top: 80px;
+        right: 1.5rem;
+        z-index: 20;
+    }
+
+    /* Responsive */
+    @media (max-width: 768px) {
+        #ar-split-container {
+            flex-direction: column;
+        }
+
+        #ar-heart-panel {
+            height: 45%;
+            border-right: none;
+            border-bottom: 1px solid rgba(0, 255, 231, 0.15);
+        }
+
+        #ar-ecg-panel {
+            width: 100%;
+            min-width: 0;
+            height: 55%;
+        }
+
+        .vitals-grid {
+            grid-template-columns: repeat(2, 1fr);
+        }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div id="ar-split-container">
+    <!-- LEFT: 3D Heart -->
+    <div id="ar-heart-panel">
+        <canvas id="ar-canvas"></canvas>
+    </div>
+
+    <!-- RIGHT: ECG Simulation Monitor -->
+    <div id="ar-ecg-panel">
+        <div class="ecg-monitor">
+            <!-- Monitor Header -->
+            <div class="monitor-header">
+                <div class="monitor-title">⚡ ECG Monitor — AR Simulation</div>
+                <div class="monitor-status">
+                    <span class="status-dot"></span>
+                    <span style="font-size:0.7rem;color:#00ff66;font-family:'JetBrains Mono',monospace;">LIVE</span>
+                </div>
+            </div>
+
+            <!-- Vitals Grid -->
+            <div class="vitals-grid">
+                <div class="vital-card hr">
+                    <div class="vital-val" style="color:#00ff66;" id="vital-hr">{{ heart_rate }}</div>
+                    <div class="vital-label">Heart Rate</div>
+                    <div class="vital-unit">BPM</div>
+                </div>
+                <div class="vital-card spo2">
+                    <div class="vital-val" style="color:#00ccff;" id="vital-spo2">98</div>
+                    <div class="vital-label">SpO₂</div>
+                    <div class="vital-unit">%</div>
+                </div>
+                <div class="vital-card rr">
+                    <div class="vital-val" style="color:#ffaa00;" id="vital-rr">16</div>
+                    <div class="vital-label">Resp Rate</div>
+                    <div class="vital-unit">/min</div>
+                </div>
+                <div class="vital-card bp">
+                    <div class="vital-val" style="color:#ff5577;font-size:1.1rem;" id="vital-bp">120/80</div>
+                    <div class="vital-label">BP</div>
+                    <div class="vital-unit">mmHg</div>
+                </div>
+            </div>
+
+            <!-- Prediction Banner -->
+            {% if prediction %}
+            <div
+                class="prediction-banner {% if prediction.predicted_class == 'N' %}normal{% else %}abnormal{% endif %}">
+                <div>
+                    <span class="status-badge cls-{{ prediction.predicted_class }}" style="font-size:0.7rem;">{{prediction.get_class_label }}</span>
+                    <span style="font-size:0.72rem;color:var(--text-secondary);margin-left:0.5rem;">{{prediction.get_region_label }}</span>
+                </div>
+                <div style="font-size:0.75rem;color:var(--accent-purple);font-weight:700;">
+                    {{ confidence_pct|floatformat:0 }}% conf
+                </div>
+            </div>
+            {% endif %}
+
+            <!-- ECG Traces -->
+            <div class="ecg-trace-container" style="margin-top:0.5rem;">
+                <!-- Lead II -->
+                <div class="ecg-lead" id="lead-ii-container">
+                    <div class="ecg-grid"></div>
+                    <div class="ecg-lead-label">II</div>
+                    <div class="ecg-lead-scale">25mm/s | 10mm/mV</div>
+                    <canvas id="ecg-lead-ii"></canvas>
+                </div>
+                <!-- Lead V1 -->
+                <div class="ecg-lead" id="lead-v1-container">
+                    <div class="ecg-grid"></div>
+                    <div class="ecg-lead-label">V1</div>
+                    <div class="ecg-lead-scale">25mm/s</div>
+                    <canvas id="ecg-lead-v1"></canvas>
+                </div>
+                <!-- Lead aVR -->
+                <div class="ecg-lead" id="lead-avr-container">
+                    <div class="ecg-grid"></div>
+                    <div class="ecg-lead-label">aVR</div>
+                    <div class="ecg-lead-scale">25mm/s</div>
+                    <canvas id="ecg-lead-avr"></canvas>
+                </div>
+            </div>
+
+            <!-- Speed control -->
+            <div class="d-flex align-items-center gap-2 mt-2 px-1" style="font-size:0.72rem;">
+                <span class="text-muted-custom">Speed:</span>
+                <input type="range" min="15" max="80" value="30" id="ecg-speed"
+                    style="flex:1;accent-color:var(--accent-cyan);height:4px;">
+                <span class="mono text-cyan" id="speed-label">30 mm/s</span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Top overlay -->
+<div id="ar-overlay">
+    <div class="d-flex align-items-center justify-content-between">
+        <div>
+            <div class="hero-badge mb-1" style="font-size:0.7rem;">🥽 AR ECG Simulation — {{record.user.get_full_name|default:record.user.username }}</div>
+            <h4 class="mb-0" style="color:white;font-weight:800;">Augmented Reality 3D Heart + ECG Monitor</h4>
+        </div>
+        <div class="d-flex gap-2">
+            <a href="{% url 'heart_visualization' record.pk %}" class="btn btn-neon btn-sm"><i
+                    class="bi bi-heart-pulse me-1"></i>3D View</a>
+            <a href="{% url 'analyze_ecg' record.pk %}" class="btn btn-outline-neon btn-sm"><i
+                    class="bi bi-arrow-left me-1"></i>Analysis</a>
+        </div>
+    </div>
+</div>
+
+<!-- WebXR AR -->
+<div id="ar-xr-area" style="display:none;">
+    <button class="btn btn-neon btn-sm" id="enter-ar">
+        <i class="bi bi-badge-ar me-2"></i>Enter AR (WebXR)
+    </button>
+</div>
+
+<!-- Controls -->
+<div id="ar-controls" style="transform:translateX(-70%);">
+    <button class="ctrl-btn active" id="toggleRotate">⟳ Auto-Rotate</button>
+    <button class="ctrl-btn purple" id="toggleExplode">💥 Explode</button>
+    <button class="ctrl-btn red" id="toggleGlow">✨ Glow</button>
+    <button class="ctrl-btn" id="toggleHeatmap">🌡️ Heat Map</button>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r134/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.134.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+    // ============================
+    //  DATA FROM DJANGO
+    // ============================
+    const HEART_RATE = {{ heart_rate }};
+    const AFFECTED_REGION = "{{ affected_region }}";
+    const PREDICTED_CLASS = "{{ predicted_class }}";
+    const WAVEFORM_DATA = {{ waveform_data_json| safe }};
+    const CLASS_PROBS = JSON.parse('{{ class_probs_json|safe }}' || '{}');
+
+    // ============================
+    //  HEAT MAP
+    // ============================
+    const heatmapColors = [
+        [0x0044ff], [0x00ccff], [0x00ff88], [0xffdd00], [0xff3300]
+    ].map(c => new THREE.Color(c[0]));
+
+    function getHeatColor(intensity) {
+        intensity = Math.max(0, Math.min(1, intensity));
+        const idx = intensity * (heatmapColors.length - 1);
+        const lo = Math.floor(idx), hi = Math.min(lo + 1, heatmapColors.length - 1);
+        return new THREE.Color().lerpColors(heatmapColors[lo], heatmapColors[hi], idx - lo);
+    }
+
+    function getPartHeatIntensity(partName) {
+        const regionMap = {
+            LeftVentricle: 'left_ventricle', RightVentricle: 'right_ventricle',
+            LeftAtrium: 'left_atrium', RightAtrium: 'right_atrium', AVNode: 'av_node',
+        };
+        const classToRegion = {
+            V: ['left_ventricle', 'right_ventricle'], S: ['left_atrium', 'right_atrium', 'av_node'],
+            F: ['left_ventricle', 'av_node'], Q: ['av_node'], N: [],
+        };
+        const partRegion = regionMap[partName] || 'normal';
+        if (partRegion === AFFECTED_REGION) return 1.0;
+        if ((classToRegion[PREDICTED_CLASS] || []).includes(partRegion)) return 0.65;
+        if (AFFECTED_REGION !== 'normal') return 0.15;
+        return 0.05;
+    }
+
+    // ============================
+    //  THREE.JS SCENE
+    // ============================
+    const heartPanel = document.getElementById('ar-heart-panel');
+    const canvas = document.getElementById('ar-canvas');
+
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x06101e);
+
+    const camera = new THREE.PerspectiveCamera(55, 1, 0.1, 100);
+    camera.position.set(0, 0.5, 6);
+
+    const controls = new THREE.OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.08;
+    controls.minDistance = 2;
+    controls.maxDistance = 14;
+    controls.autoRotate = true;
+    controls.autoRotateSpeed = 1.0;
+
+    // Lighting
+    scene.add(new THREE.AmbientLight(0x334466, 2));
+    const dlTop = new THREE.DirectionalLight(0xffffff, 2);
+    dlTop.position.set(3, 6, 4);
+    scene.add(dlTop);
+    const pl1 = new THREE.PointLight(0x00ffe7, 5, 18);
+    pl1.position.set(3, 3, 4);
+    scene.add(pl1);
+    const pl2 = new THREE.PointLight(0xff2244, 3, 15);
+    pl2.position.set(0, -4, 1);
+    scene.add(pl2);
+
+    // ============================
+    //  HEART MODEL (with heat map)
+    // ============================
+    const heartGroup = new THREE.Group();
+    const meshParts = {};
+    let showHeatmap = true;
+
+    const partsData = [
+        { name: 'LeftVentricle', x: -0.38, y: -0.25, z: 0, rx: 0.95, ry: 1.15, rz: 0.88, color: 0xcc1133, em: 0x440011 },
+        { name: 'RightVentricle', x: 0.42, y: -0.22, z: 0, rx: 0.78, ry: 1.02, rz: 0.78, color: 0xcc1133, em: 0x440011 },
+        { name: 'LeftAtrium', x: -0.62, y: 0.65, z: 0, rx: 0.58, ry: 0.52, rz: 0.52, color: 0xaa2255, em: 0x330011 },
+        { name: 'RightAtrium', x: 0.62, y: 0.65, z: 0, rx: 0.58, ry: 0.52, rz: 0.52, color: 0xaa2255, em: 0x330011 },
+        { name: 'AVNode', x: 0, y: 0.15, z: 0.28, rx: 0.24, ry: 0.24, rz: 0.24, color: 0x9944dd, em: 0x220044 },
+    ];
+
+    partsData.forEach(p => {
+        const geo = new THREE.SphereGeometry(p.rx, 64, 64);
+        const hi = getPartHeatIntensity(p.name);
+        const color = showHeatmap ? getHeatColor(hi) : new THREE.Color(p.color);
+        const emissive = showHeatmap ? getHeatColor(hi).clone().multiplyScalar(0.3) : new THREE.Color(p.em);
+        const mat = new THREE.MeshPhysicalMaterial({
+            color, emissive, emissiveIntensity: showHeatmap ? 0.8 : 0.4,
+            roughness: 0.35, metalness: 0.1, clearcoat: 0.4, clearcoatRoughness: 0.25,
+        });
+        const m = new THREE.Mesh(geo, mat);
+        m.name = p.name;
+        m.scale.set(1, p.ry / p.rx, p.rz / p.rx);
+        m.position.set(p.x, p.y, p.z);
+        m.userData = { basePos: new THREE.Vector3(p.x, p.y, p.z), origColor: p.color, origEm: p.em, heatIntensity: hi };
+        heartGroup.add(m);
+        meshParts[p.name] = m;
+    });
+
+    // Septum
+    const sepGeo = new THREE.SphereGeometry(0.18, 32, 32);
+    const sepMat = new THREE.MeshPhysicalMaterial({ color: 0x881133, emissive: 0x220008, roughness: 0.4 });
+    const sep = new THREE.Mesh(sepGeo, sepMat);
+    sep.scale.set(1, 0.82 / 0.18, 0.16 / 0.18);
+    sep.position.set(0.04, 0, 0);
+    heartGroup.add(sep);
+
+    // Aorta
+    const aortaGeo = new THREE.CylinderGeometry(0.15, 0.22, 1.0, 24);
+    const aortaMat = new THREE.MeshPhysicalMaterial({ color: 0x4488aa, emissive: 0x112233, roughness: 0.4, clearcoat: 0.3 });
+    const aortaMesh = new THREE.Mesh(aortaGeo, aortaMat);
+    aortaMesh.position.set(-0.1, 1.3, 0);
+    aortaMesh.rotation.z = 0.15;
+    aortaMesh.userData.basePos = new THREE.Vector3(-0.1, 1.3, 0);
+    heartGroup.add(aortaMesh);
+    meshParts['Aorta'] = aortaMesh;
+
+    // Pulmonary artery
+    const paGeo = new THREE.CylinderGeometry(0.1, 0.15, 0.8, 18);
+    const paMat = new THREE.MeshPhysicalMaterial({ color: 0x336699, emissive: 0x112233, roughness: 0.45 });
+    const paMesh = new THREE.Mesh(paGeo, paMat);
+    paMesh.position.set(0.3, 1.15, 0);
+    paMesh.rotation.z = -0.2;
+    paMesh.userData.basePos = new THREE.Vector3(0.3, 1.15, 0);
+    heartGroup.add(paMesh);
+
+    // Coronary arteries
+    function addCoronary(pts, r, col) {
+        const curve = new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(...p)));
+        const tGeo = new THREE.TubeGeometry(curve, 20, r, 8, false);
+        heartGroup.add(new THREE.Mesh(tGeo, new THREE.MeshPhysicalMaterial({
+            color: col, emissive: new THREE.Color(col).multiplyScalar(0.3), roughness: 0.5,
+        })));
+    }
+    addCoronary([[-0.1, 0.5, 0.6], [-0.5, 0.1, 0.7], [-0.7, -0.3, 0.5], [-0.5, -0.8, 0.3]], 0.035, 0xff4444);
+    addCoronary([[0.1, 0.5, 0.6], [0.4, 0.2, 0.65], [0.55, -0.2, 0.5], [0.4, -0.7, 0.3]], 0.03, 0xff4444);
+
+    // Shell
+    const shellGeo = new THREE.SphereGeometry(1.6, 48, 48);
+    const shellMat = new THREE.MeshPhysicalMaterial({
+        color: 0xff2244, transparent: true, opacity: 0.05,
+        side: THREE.DoubleSide, clearcoat: 1.0,
+    });
+    const shellMesh = new THREE.Mesh(shellGeo, shellMat);
+    heartGroup.add(shellMesh);
+
+    scene.add(heartGroup);
+
+    // Glow ring
+    const ringGeo = new THREE.TorusGeometry(2, 0.015, 8, 80);
+    const ringMat = new THREE.MeshBasicMaterial({ color: 0x00ffe7, transparent: true, opacity: 0.4 });
+    const ring = new THREE.Mesh(ringGeo, ringMat);
+    ring.rotation.x = Math.PI / 2;
+    scene.add(ring);
+
+    // Blood particles
+    const bCount = 400;
+    const bGeo = new THREE.BufferGeometry();
+    const bPositions = new Float32Array(bCount * 3);
+    const bVelocities = new Float32Array(bCount * 3);
+    const bColors = new Float32Array(bCount * 3);
+    for (let i = 0; i < bCount; i++) {
+        const a = Math.random() * Math.PI * 2, r = 0.3 + Math.random() * 1.2;
+        bPositions[i * 3] = Math.cos(a) * r; bPositions[i * 3 + 1] = (Math.random() - 0.5) * 2.5; bPositions[i * 3 + 2] = Math.sin(a) * r;
+        const fd = r < 0.6 ? 1 : -1;
+        bVelocities[i * 3] = (Math.random() - 0.5) * 0.01; bVelocities[i * 3 + 1] = fd * (0.005 + Math.random() * 0.015); bVelocities[i * 3 + 2] = (Math.random() - 0.5) * 0.01;
+        bColors[i * 3] = 0.8 + Math.random() * 0.2; bColors[i * 3 + 1] = 0.05 + Math.random() * 0.1; bColors[i * 3 + 2] = 0.05 + Math.random() * 0.08;
+    }
+    bGeo.setAttribute('position', new THREE.BufferAttribute(bPositions, 3));
+    bGeo.setAttribute('color', new THREE.BufferAttribute(bColors, 3));
+    const bloodPts = new THREE.Points(bGeo, new THREE.PointsMaterial({
+        size: 0.03, vertexColors: true, transparent: true, opacity: 0.7,
+        blending: THREE.AdditiveBlending, depthWrite: false,
+    }));
+    heartGroup.add(bloodPts);
+
+    // ============================
+    //  RESIZE HANDLER
+    // ============================
+    function resizeRenderer() {
+        const w = heartPanel.clientWidth, h = heartPanel.clientHeight;
+        renderer.setSize(w, h);
+        camera.aspect = w / h;
+        camera.updateProjectionMatrix();
+    }
+    resizeRenderer();
+    window.addEventListener('resize', resizeRenderer);
+    new ResizeObserver(resizeRenderer).observe(heartPanel);
+
+    // ============================
+    //  ECG SIMULATION ENGINE
+    // ============================
+    function generateECGBeat(cls, lead) {
+        const beat = [];
+        const pts = 120;
+        for (let i = 0; i < pts; i++) {
+            const t = i / pts;
+            let val = 0;
+
+            // P wave
+            if (t > 0.06 && t < 0.16) {
+                const pt = (t - 0.06) / 0.1;
+                val = 0.12 * Math.sin(pt * Math.PI);
+                if (cls === 'S') val *= 2.0;
+                if (lead === 'aVR') val *= -0.8;
+                if (lead === 'V1') val *= 0.6;
+            }
+            // PR segment
+            // QRS
+            if (t > 0.22 && t < 0.245) val = -0.12; // Q
+            if (t > 0.245 && t < 0.29) {
+                const rt = (t - 0.245) / 0.045;
+                val = 1.0 * Math.sin(rt * Math.PI);
+                if (cls === 'V') { val *= 1.6; } // wide QRS
+                if (cls === 'F') { val *= 1.2; }
+                if (lead === 'aVR') val *= -1;
+                if (lead === 'V1') val *= 0.7;
+            }
+            if (t > 0.29 && t < 0.32) {
+                val = -0.18;
+                if (lead === 'aVR') val *= -1;
+            }
+            // ST segment + T wave
+            if (t > 0.36 && t < 0.54) {
+                const tt = (t - 0.36) / 0.18;
+                val = 0.22 * Math.sin(tt * Math.PI);
+                if (cls === 'V') val += 0.08; // ST elevation
+                if (cls === 'F') val *= 0.4;
+                if (lead === 'aVR') val *= -0.7;
+                if (lead === 'V1') val *= 0.5;
+            }
+            // U wave (subtle)
+            if (t > 0.58 && t < 0.65) {
+                val += 0.03 * Math.sin(((t - 0.58) / 0.07) * Math.PI);
+            }
+            // Add slight noise
+            val += (Math.random() - 0.5) * 0.015;
+            beat.push(val);
+        }
+        return beat;
+    }
+
+    // Generate continuous ECG data for each lead
+    function generateContinuousECG(cls, lead, numBeats) {
+        const data = [];
+        for (let b = 0; b < numBeats; b++) {
+            // Add occasional variation
+            const beat = generateECGBeat(cls, lead);
+            if (cls === 'V' && Math.random() < 0.3) {
+                // PVC: occasional extra-wide QRS
+                beat.forEach((v, i) => { if (i > 25 && i < 40) beat[i] *= 1.3; });
+            }
+            if (cls === 'S' && Math.random() < 0.25) {
+                // Occasional premature beat (shorter interval)
+                data.push(...beat.slice(0, Math.floor(beat.length * 0.85)));
+                continue;
+            }
+            data.push(...beat);
+        }
+        return data;
+    }
+
+    // Use real waveform data or generate
+    let ecgDataII, ecgDataV1, ecgDataAVR;
+    if (WAVEFORM_DATA.length > 100) {
+        ecgDataII = WAVEFORM_DATA;
+        ecgDataV1 = WAVEFORM_DATA.map((v, i) => v * 0.6 + Math.sin(i * 0.1) * 0.05);
+        ecgDataAVR = WAVEFORM_DATA.map(v => -v * 0.7);
+    } else {
+        ecgDataII = generateContinuousECG(PREDICTED_CLASS, 'II', 20);
+        ecgDataV1 = generateContinuousECG(PREDICTED_CLASS, 'V1', 20);
+        ecgDataAVR = generateContinuousECG(PREDICTED_CLASS, 'aVR', 20);
+    }
+
+    // ============================
+    //  CANVAS ECG DRAWING (CRT Style)
+    // ============================
+    class ECGTraceRenderer {
+        constructor(canvasId, data, color) {
+            this.canvas = document.getElementById(canvasId);
+            if (!this.canvas) return;
+            this.ctx = this.canvas.getContext('2d');
+            this.data = (data && data.length > 0) ? data : new Array(1000).fill(0);
+            this.color = color;
+            this.offset = 0;
+            this.windowSize = 200;
+            this.resize();
+            new ResizeObserver(() => this.resize()).observe(this.canvas.parentElement);
+        }
+
+        resize() {
+            if (!this.canvas) return;
+            const container = this.canvas.parentElement;
+            const rect = container.getBoundingClientRect();
+            
+            // Ensure we have non-zero dimensions
+            const width = rect.width || container.clientWidth || 400;
+            const height = rect.height || container.clientHeight || 120;
+            
+            this.canvas.width = width * devicePixelRatio;
+            this.canvas.height = height * devicePixelRatio;
+            this.canvas.style.width = width + 'px';
+            this.canvas.style.height = height + 'px';
+            
+            console.log(`[ECG] Resized ${this.canvas.id}: ${width}x${height}`);
+        }
+
+        draw() {
+            if (!this.ctx) return;
+            const ctx = this.ctx;
+            const w = this.canvas.width;
+            const h = this.canvas.height;
+            ctx.clearRect(0, 0, w, h);
+
+            const start = this.offset;
+            const end = Math.min(start + this.windowSize, this.data.length);
+            const viewData = this.data.slice(start, end);
+            if (viewData.length < 2) return;
+
+            // Auto-scale with hard limits
+            let min = Math.min(...viewData);
+            let max = Math.max(...viewData);
+            let range = max - min;
+            if (range < 0.001) { min -= 0.5; max += 0.5; range = 1.0; } // Fallback for flat lines
+
+            // CRT phosphor glow effect
+            ctx.shadowColor = this.color;
+            ctx.shadowBlur = 6 * devicePixelRatio;
+
+            // Main trace
+            ctx.beginPath();
+            ctx.strokeStyle = this.color;
+            ctx.lineWidth = 3.5 * devicePixelRatio;
+            ctx.lineJoin = 'round';
+            ctx.lineCap = 'round';
+
+            const padding = h * 0.15;
+            const drawH = h - padding * 2;
+
+            for (let i = 0; i < viewData.length; i++) {
+                const x = (i / (this.windowSize - 1)) * w;
+                // Normalize and center (invert Y as 0 is top)
+                const normalized = (viewData[i] - min) / range; 
+                const y = (h - padding) - (normalized * drawH);
+                
+                if (i === 0) ctx.moveTo(x, y);
+                else ctx.lineTo(x, y);
+            }
+            ctx.stroke();
+            
+            // diagnostic: draw a small circle at the current end of the trace
+            const lastX = (viewData.length / this.windowSize) * w;
+            const lastY = (h - padding) - ((viewData[viewData.length-1] - min) / range * drawH);
+            ctx.fillStyle = this.color;
+            ctx.beginPath();
+            ctx.arc(lastX, lastY, 4 * devicePixelRatio, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Sweep line
+            const sweepX = (viewData.length / this.windowSize) * w;
+            ctx.beginPath();
+            ctx.strokeStyle = 'rgba(255,255,255,0.4)';
+            ctx.lineWidth = 1 * devicePixelRatio;
+            ctx.moveTo(sweepX, 0);
+            ctx.lineTo(sweepX, h);
+            ctx.stroke();
+
+            // Afterglow (simplified)
+            ctx.shadowBlur = 0;
+            ctx.beginPath();
+            let fCol = this.color.replace('rgb(', 'rgba(').replace(')', ',0.2)');
+            ctx.strokeStyle = fCol;
+            ctx.lineWidth = 5 * devicePixelRatio;
+            for (let i = 0; i < viewData.length; i++) {
+                const x = (i / (this.windowSize - 1)) * w;
+                const normalized = (viewData[i] - min) / range;
+                const y = h - padding - (normalized * drawH);
+                if (i === 0) ctx.moveTo(x, y);
+                else ctx.lineTo(x, y);
+            }
+            ctx.stroke();
+        }
+
+        advance(steps) {
+            const maxOffset = Math.max(0, this.data.length - this.windowSize);
+            this.offset = (this.offset + steps) % (maxOffset || 1);
+        }
+    }
+
+    const traceII = new ECGTraceRenderer('ecg-lead-ii', ecgDataII, 'rgb(0,255,100)');
+    const traceV1 = new ECGTraceRenderer('ecg-lead-v1', ecgDataV1, 'rgb(0,200,255)');
+    const traceAVR = new ECGTraceRenderer('ecg-lead-avr', ecgDataAVR, 'rgb(255,170,0)');
+
+    let ecgSpeed = 2; // pixels per frame
+    document.getElementById('ecg-speed').addEventListener('input', function () {
+        ecgSpeed = Math.max(1, Math.round(this.value / 15));
+        document.getElementById('speed-label').textContent = this.value + ' mm/s';
+    });
+
+    // ============================
+    //  VITALS SIMULATION
+    // ============================
+    function updateVitals() {
+        const hrEl = document.getElementById('vital-hr');
+        const spo2El = document.getElementById('vital-spo2');
+        const rrEl = document.getElementById('vital-rr');
+        const bpEl = document.getElementById('vital-bp');
+
+        if (hrEl) hrEl.textContent = Math.round(HEART_RATE + (Math.random() - 0.5) * 4);
+
+        // SpO2 varies slightly
+        const baseSpo2 = PREDICTED_CLASS === 'V' ? 95 : PREDICTED_CLASS === 'N' ? 98 : 96;
+        if (spo2El) spo2El.textContent = Math.round(baseSpo2 + (Math.random() - 0.5) * 2);
+
+        // Resp rate
+        const baseRR = PREDICTED_CLASS === 'V' ? 20 : 16;
+        if (rrEl) rrEl.textContent = Math.round(baseRR + (Math.random() - 0.5) * 3);
+
+        // BP
+        const baseSys = PREDICTED_CLASS === 'V' ? 135 : 120;
+        const baseDia = PREDICTED_CLASS === 'V' ? 88 : 80;
+        if (bpEl) bpEl.textContent = Math.round(baseSys + (Math.random() - 0.5) * 6) + '/' + Math.round(baseDia + (Math.random() - 0.5) * 4);
+    }
+    setInterval(updateVitals, 2000);
+
+    // ============================
+    //  3D ANIMATION LOOP
+    // ============================
+    const clock = new THREE.Clock();
+    const hbInterval = 60 / HEART_RATE;
+    let exploded = false;
+    let glowing = false;
+
+    function animate() {
+        requestAnimationFrame(animate);
+        const t = clock.getElapsedTime();
+        const phase = (t % hbInterval) / hbInterval;
+
+        let s = 1.0;
+        if (phase < 0.08) s = 1 + 0.16 * Math.sin(phase / 0.08 * Math.PI);
+        else if (phase < 0.16) s = 1 + 0.08 * Math.sin((phase - 0.08) / 0.08 * Math.PI);
+
+        heartGroup.scale.setScalar(s);
+        heartGroup.position.y = Math.sin(t * 0.5) * 0.04;
+        ring.rotation.z = t * 0.3;
+        ring.material.opacity = 0.3 + 0.15 * Math.sin(t * 2);
+        pl2.intensity = 2 + (s - 1) * 15;
+
+        // Blood particles
+        const bp = bGeo.attributes.position.array;
+        for (let i = 0; i < bCount; i++) {
+            bp[i * 3] += bVelocities[i * 3] + Math.sin(t * 2 + i) * 0.001;
+            bp[i * 3 + 1] += bVelocities[i * 3 + 1];
+            bp[i * 3 + 2] += bVelocities[i * 3 + 2] + Math.cos(t * 2 + i) * 0.001;
+            if (Math.abs(bp[i * 3 + 1]) > 1.8) bp[i * 3 + 1] = -bp[i * 3 + 1] * 0.5;
+            const d = Math.sqrt(bp[i * 3] * bp[i * 3] + bp[i * 3 + 2] * bp[i * 3 + 2]);
+            if (d > 1.5) { bp[i * 3] *= 0.5; bp[i * 3 + 2] *= 0.5; }
+        }
+        bGeo.attributes.position.needsUpdate = true;
+
+        // Heat map pulse
+        if (showHeatmap) {
+            Object.entries(meshParts).forEach(([name, mesh]) => {
+                if (mesh.userData && mesh.userData.heatIntensity > 0.5) {
+                    mesh.material.emissiveIntensity = 0.5 + mesh.userData.heatIntensity * (s - 0.84) * 3;
+                }
+            });
+        }
+
+        controls.update();
+        renderer.render(scene, camera);
+
+        // ECG traces
+        traceII.advance(ecgSpeed);
+        traceV1.advance(ecgSpeed);
+        traceAVR.advance(ecgSpeed);
+        traceII.draw();
+        traceV1.draw();
+        traceAVR.draw();
+    }
+    animate();
+
+    // ============================
+    //  CONTROLS
+    // ============================
+    let autoRotate = true;
+    document.getElementById('toggleRotate').addEventListener('click', function () {
+        autoRotate = !autoRotate;
+        controls.autoRotate = autoRotate;
+        this.classList.toggle('active');
+    });
+
+    document.getElementById('toggleExplode').addEventListener('click', function () {
+        exploded = !exploded;
+        this.classList.toggle('active');
+        const factor = exploded ? 1.8 : 1.0;
+        partsData.forEach(p => {
+            const m = meshParts[p.name];
+            if (m) m.position.set(p.x * factor, p.y * factor, p.z * factor);
+        });
+        if (aortaMesh.userData.basePos) {
+            const ab = aortaMesh.userData.basePos;
+            aortaMesh.position.set(ab.x * factor, ab.y * factor, ab.z * factor);
+        }
+        shellMesh.visible = !exploded;
+    });
+
+    document.getElementById('toggleGlow').addEventListener('click', function () {
+        glowing = !glowing;
+        this.classList.toggle('active');
+        Object.values(meshParts).forEach(m => {
+            if (m.material) m.material.emissiveIntensity = glowing ? 3 : (showHeatmap ? 0.8 : 0.4);
+        });
+        shellMat.opacity = glowing ? 0.18 : 0.05;
+    });
+
+    document.getElementById('toggleHeatmap').addEventListener('click', function () {
+        showHeatmap = !showHeatmap;
+        this.classList.toggle('active');
+        partsData.forEach(p => {
+            const m = meshParts[p.name];
+            if (!m) return;
+            const hi = getPartHeatIntensity(p.name);
+            if (showHeatmap) {
+                m.material.color.copy(getHeatColor(hi));
+                m.material.emissive.copy(getHeatColor(hi).clone().multiplyScalar(0.3));
+                m.material.emissiveIntensity = 0.8;
+            } else {
+                m.material.color.set(p.color);
+                m.material.emissive.set(p.em);
+                m.material.emissiveIntensity = 0.4;
+            }
+        });
+    });
+
+    // WebXR check
+    if (navigator.xr) {
+        navigator.xr.isSessionSupported('immersive-ar').then(s => {
+            if (s) document.getElementById('ar-xr-area').style.display = 'block';
+        });
+    }
+    document.getElementById('enter-ar')?.addEventListener('click', async () => {
+        try {
+            const session = await navigator.xr.requestSession('immersive-ar', { requiredFeatures: ['hit-test'] });
+            renderer.xr.enabled = true;
+            renderer.xr.setSession(session);
+        } catch (e) {
+            alert('AR not available: ' + e.message);
+        }
+    });
+</script>
+{% endblock %}

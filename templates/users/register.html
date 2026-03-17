@@ -1,0 +1,69 @@
+{% extends 'base.html' %}
+{% block title %}Register{% endblock %}
+{% block content %}
+<div class="min-vh-100 d-flex align-items-center" style="padding:4rem 0;">
+ <div class="container">
+ <div class="row justify-content-center">
+ <div class="col-md-10 col-lg-8 col-xl-7">
+ <div class="card p-4 p-md-5">
+ <div class="text-center mb-4">
+ <div
+ style="width:64px;height:64px;border-radius:50%;background:linear-gradient(135deg,var(--accent-cyan),var(--accent-purple));display:flex;align-items:center;justify-content:center;margin:0 auto 1rem;font-size:1.8rem;">
+ ⚡</div>
+ <h2 class="fw-800" style="color:white;">Create Account</h2>
+ <p class="text-muted-custom">Join ArythmiAR to upload and track ECG reports</p>
+ </div>
+ <form method="post" id="register-form">
+ {% csrf_token %}
+ <div class="row g-3">
+ <div class="col-md-6">
+ <label class="form-label">First Name</label>
+ <input type="text" name="first_name" class="form-control" placeholder="First Name"
+ value="{{ form.first_name.value|default:'' }}" required>
+ {% if form.first_name.errors %}<div class="text-danger small mt-1">{{ form.first_name.errors }}</div>{% endif %}
+ </div>
+ <div class="col-md-6">
+ <label class="form-label">Last Name</label>
+ <input type="text" name="last_name" class="form-control" placeholder="Last Name"
+ value="{{ form.last_name.value|default:'' }}" required>
+ </div>
+ <div class="col-md-6">
+ <label class="form-label">Username</label>
+ <input type="text" name="username" class="form-control" placeholder="Choose a username"
+ value="{{ form.username.value|default:'' }}" required>
+ {% if form.username.errors %}<div class="text-danger small mt-1">{{ form.username.errors }}</div>{% endif %}
+ </div>
+ <div class="col-md-6">
+ <label class="form-label">Email Address</label>
+ <input type="email" name="email" class="form-control" placeholder="your@email.com"
+ value="{{ form.email.value|default:'' }}">
+ </div>
+ <div class="col-md-6">
+ <label class="form-label">Password</label>
+ <input type="password" name="password" class="form-control"
+ placeholder="Min 8 characters" id="pw1" required>
+ {% if form.password.errors %}<div class="text-danger small mt-1">{{ form.password.errors }}</div>{% endif %}
+ </div>
+ <div class="col-md-6">
+ <label class="form-label">Confirm Password</label>
+ <input type="password" name="confirm_password" class="form-control"
+ placeholder="Repeat password" id="pw2" required>
+ {% if form.confirm_password.errors %}<div class="text-danger small mt-1">{{ form.confirm_password.errors }}</div>{% endif %}
+ </div>
+ <div class="col-12">
+ <button type="submit" class="btn btn-neon w-100 py-2" style="font-size:1rem;">
+ <i class="bi bi-person-check me-2"></i>Create Account
+ </button>
+ </div>
+ </div>
+ </form>
+ <div class="text-center mt-3">
+ <span class="text-muted-custom">Already have an account?</span>
+ <a href="{% url 'login' %}" class="text-cyan fw-600 ms-1">Sign In</a>
+ </div>
+ </div>
+ </div>
+ </div>
+ </div>
+</div>
+{% endblock %}

@@ -1,0 +1,12 @@
+Django>=4.2,<5.0
+mysqlclient
+tensorflow>=2.15.0
+neurokit2
+wfdb
+plotly
+matplotlib
+scipy
+pandas
+scikit-learn
+Pillow
+django-cors-headers

@@ -1,0 +1,67 @@
+{% extends 'base.html' %}
+{% block title %}Patient List{% endblock %}
+{% block content %}
+<div class="page-header">
+ <div class="container">
+ <h1 class="page-title mb-0">Patient Directory</h1>
+ <p class="page-subtitle">All registered patients and their ECG submission status</p>
+ </div>
+</div>
+<div class="container pb-5">
+ <div class="card">
+ <div class="card-body p-0">
+ <div class="table-responsive">
+ <table class="table table-hover mb-0">
+ <thead>
+ <tr>
+ <th>Patient</th>
+ <th>Username</th>
+ <th>Email</th>
+ <th>Total Records</th>
+ <th>Last Upload</th>
+ <th>Latest Status</th>
+ <th>Actions</th>
+ </tr>
+ </thead>
+ <tbody>
+ {% for item in patient_data %}
+ <tr>
+ <td>
+ <div class="d-flex align-items-center gap-2">
+ <div
+ style="width:36px;height:36px;border-radius:50%;background:linear-gradient(135deg,var(--accent-cyan),var(--accent-purple));display:flex;align-items:center;justify-content:center;font-weight:700;color:#000;font-size:0.8rem;">
+ {{ item.patient.first_name|first|upper }}{{ item.patient.last_name|first|upper }}
+ </div>
+ <strong>{{ item.patient.get_full_name|default:item.patient.username }}</strong>
+ </div>
+ </td>
+ <td class="mono text-muted-custom small">{{ item.patient.username }}</td>
+ <td class="text-muted-custom small">{{ item.patient.email|default:"—" }}</td>
+ <td class="text-cyan fw-600">{{ item.total_records }}</td>
+ <td class="text-muted-custom small">
+ {% if item.latest %}{{ item.latest.upload_date|date:"M d, Y" }}{% else %}—{% endif %}
+ </td>
+ <td>
+ {% if item.latest %}
+ <span class="status-badge badge-{{ item.latest.status }}">{{ item.latest.status|capfirst }}</span>
+ {% else %}<span class="text-muted-custom">No uploads</span>{% endif %}
+ </td>
+ <td>
+ {% if item.latest %}
+ <a href="{% url 'analyze_ecg' item.latest.pk %}" class="btn btn-sm btn-outline-neon"><i
+ class="bi bi-search me-1"></i>View Latest</a>
+ {% endif %}
+ </td>
+ </tr>
+ {% empty %}
+ <tr>
+ <td colspan="7" class="text-center py-4 text-muted-custom">No patients registered yet.</td>
+ </tr>
+ {% endfor %}
+ </tbody>
+ </table>
+ </div>
+ </div>
+ </div>
+</div>
+{% endblock %}

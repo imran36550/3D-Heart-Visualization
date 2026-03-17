@@ -1,0 +1,49 @@
+{% extends 'base.html' %}
+{% block title %}Login{% endblock %}
+{% block content %}
+<div class="min-vh-100 d-flex align-items-center" style="padding:4rem 0;">
+ <div class="container">
+ <div class="row justify-content-center">
+ <div class="col-md-8 col-lg-5">
+ <div class="card p-4 p-md-5">
+ <div class="text-center mb-4">
+ <div
+ style="width:64px;height:64px;border-radius:50%;background:linear-gradient(135deg,var(--accent-blue),var(--accent-purple));display:flex;align-items:center;justify-content:center;margin:0 auto 1rem;font-size:1.8rem;">
+ 🔐</div>
+ <h2 class="fw-800" style="color:white;">Sign In</h2>
+ <p class="text-muted-custom">Access your ArythmiAR portal</p>
+ </div>
+ <form method="post">
+ {% csrf_token %}
+ <div class="mb-3">
+ <label class="form-label">Username</label>
+ <input type="text" name="username" class="form-control" placeholder="Your username" required
+ autofocus>
+ </div>
+ <div class="mb-4">
+ <label class="form-label">Password</label>
+ <input type="password" name="password" class="form-control" placeholder="Your password"
+ required>
+ </div>
+ <button type="submit" class="btn btn-neon w-100 py-2" style="font-size:1rem;">
+ <i class="bi bi-box-arrow-in-right me-2"></i>Sign In
+ </button>
+ </form>
+ <div class="text-center mt-3">
+ <span class="text-muted-custom">New user?</span>
+ <a href="{% url 'register' %}" class="text-cyan fw-600 ms-1">Create Account</a>
+ </div>
+ <div class="mt-4 p-3"
+ style="background:rgba(0,128,255,0.06);border:1px solid rgba(0,128,255,0.2);border-radius:10px;">
+ <div class="text-cyan fw-600 small mb-2"><i class="bi bi-info-circle me-1"></i>Admin Access
+ </div>
+ <div class="text-muted-custom small">Admin accounts are created via <code
+ style="color:var(--accent-cyan)">python manage.py createsuperuser</code> and have access
+ to full ECG analysis, 3D visualization, and AR tools.</div>
+ </div>
+ </div>
+ </div>
+ </div>
+ </div>
+</div>
+{% endblock %}

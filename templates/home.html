@@ -1,0 +1,559 @@
+{% extends 'base.html' %}
+
+{% block title %}ArythmiAR – AI Arrhythmia Detection{% endblock %}
+
+{% block extra_css %}
+<style>
+ #hero-canvas {
+ position: fixed;
+ top: 0;
+ left: 0;
+ width: 100%;
+ height: 100%;
+ z-index: -1;
+ pointer-events: none;
+ }
+
+ .hero-section {
+ min-height: 100vh;
+ display: flex;
+ align-items: center;
+ position: relative;
+ overflow: hidden;
+ }
+
+ .hero-title {
+ font-size: clamp(2.2rem, 6vw, 4.5rem);
+ font-weight: 900;
+ line-height: 1.1;
+ background: linear-gradient(135deg, #ffffff 0%, #00ffe7 40%, #9966ff 80%);
+ -webkit-background-clip: text;
+ -webkit-text-fill-color: transparent;
+ background-clip: text;
+ }
+
+ .hero-subtitle {
+ font-size: 1.1rem;
+ color: var(--text-secondary);
+ max-width: 600px;
+ line-height: 1.7;
+ }
+
+ .hero-badge {
+ display: inline-flex;
+ align-items: center;
+ gap: 0.4rem;
+ background: rgba(0, 255, 231, 0.08);
+ border: 1px solid rgba(0, 255, 231, 0.25);
+ color: var(--accent-cyan);
+ border-radius: 30px;
+ padding: 0.35rem 1rem;
+ font-size: 0.82rem;
+ font-weight: 600;
+ letter-spacing: 0.06em;
+ text-transform: uppercase;
+ }
+
+ .hero-cta-group {
+ display: flex;
+ flex-wrap: wrap;
+ gap: 1rem;
+ margin-top: 2.5rem;
+ }
+
+ .hero-cta-group .btn {
+ padding: 0.75rem 2rem;
+ font-size: 1rem;
+ font-weight: 700;
+ border-radius: 10px;
+ }
+
+ .tech-pill {
+ display: inline-flex;
+ align-items: center;
+ gap: 0.4rem;
+ background: rgba(255, 255, 255, 0.04);
+ border: 1px solid var(--border-color);
+ border-radius: 20px;
+ padding: 0.3rem 0.8rem;
+ font-size: 0.78rem;
+ color: var(--text-secondary);
+ margin: 0.2rem;
+ }
+
+ .features-section {
+ padding: 6rem 0;
+ }
+
+ .feature-card {
+ background: var(--bg-card);
+ border: 1px solid var(--border-color);
+ border-radius: 16px;
+ padding: 2rem;
+ height: 100%;
+ transition: all 0.35s ease;
+ position: relative;
+ overflow: hidden;
+ }
+
+ .feature-card::after {
+ content: '';
+ position: absolute;
+ bottom: 0;
+ left: 0;
+ width: 100%;
+ height: 3px;
+ background: var(--feat-color, linear-gradient(90deg, var(--accent-cyan), var(--accent-blue)));
+ transform: scaleX(0);
+ transform-origin: left;
+ transition: transform 0.3s ease;
+ }
+
+ .feature-card:hover::after {
+ transform: scaleX(1);
+ }
+
+ .feature-card:hover {
+ transform: translateY(-6px);
+ border-color: rgba(0, 255, 231, 0.3);
+ }
+
+ .feature-icon {
+ font-size: 2.8rem;
+ margin-bottom: 1rem;
+ display: block;
+ }
+
+ .feature-title {
+ font-size: 1.1rem;
+ font-weight: 700;
+ color: white;
+ margin-bottom: 0.7rem;
+ }
+
+ .feature-desc {
+ font-size: 0.88rem;
+ color: var(--text-secondary);
+ line-height: 1.65;
+ }
+
+ .workflow-step {
+ display: flex;
+ gap: 1.2rem;
+ align-items: flex-start;
+ padding: 1.2rem;
+ background: var(--bg-card);
+ border: 1px solid var(--border-color);
+ border-radius: 12px;
+ margin-bottom: 0.8rem;
+ transition: all 0.25s;
+ }
+
+ .workflow-step:hover {
+ border-color: var(--accent-cyan);
+ transform: translateX(6px);
+ }
+
+ .step-num {
+ width: 38px;
+ height: 38px;
+ border-radius: 50%;
+ background: linear-gradient(135deg, var(--accent-cyan), var(--accent-blue));
+ display: flex;
+ align-items: center;
+ justify-content: center;
+ font-weight: 800;
+ color: #000;
+ flex-shrink: 0;
+ font-size: 0.95rem;
+ }
+
+ .step-content h6 {
+ font-weight: 700;
+ color: white;
+ margin-bottom: 0.2rem;
+ }
+
+ .step-content p {
+ font-size: 0.83rem;
+ color: var(--text-secondary);
+ margin: 0;
+ }
+
+ /* Animated ECG line */
+ .ecg-line-bg {
+ position: absolute;
+ bottom: 0;
+ left: 0;
+ right: 0;
+ opacity: 0.06;
+ pointer-events: none;
+ }
+
+ /* 3D canvas */
+ #heart-canvas-hero {
+ width: 100%;
+ height: 400px;
+ display: block;
+ border-radius: 20px;
+ background: rgba(0, 0, 0, 0.3);
+ border: 1px solid var(--border-color);
+ }
+</style>
+{% endblock %}
+
+{% block content %}
+<!-- Hero Section -->
+<section class="hero-section">
+ <div class="container">
+ <div class="row align-items-center g-5">
+ <div class="col-lg-6" id="hero-text">
+ <div class="hero-badge mb-4">
+ <span
+ style="width:8px;height:8px;border-radius:50%;background:var(--accent-cyan);display:inline-block;animation:float 1.5s ease-in-out infinite;"></span>
+ AI-Powered Medical Research System
+ </div>
+ <h1 class="hero-title">ArythmiAR</h1>
+ <h2
+ style="font-size:1.2rem;font-weight:600;color:var(--accent-purple);margin-top:0.5rem;margin-bottom:1rem;">
+ Deep Learning ECG Arrhythmia Detection</h2>
+ <p class="hero-subtitle">
+ Advanced AI system with Digital Twin heart visualization and Augmented Reality.
+ Upload ECG data, detect arrhythmia with 98%+ accuracy, and visualize affected heart regions
+ interactively.
+ </p>
+ <div style="margin-top:1.5rem; margin-bottom:0.5rem;">
+ <span class="tech-pill">🧠 CNN Deep Learning</span>
+ <span class="tech-pill">🔬 Grad-CAM XAI</span>
+ <span class="tech-pill">💓 3D Digital Twin</span>
+ <span class="tech-pill">🥽 AR Visualization</span>
+ <span class="tech-pill">📊 R-Peak Detection</span>
+ </div>
+ <div class="hero-cta-group">
+ {% if user.is_authenticated %}
+ {% if user.is_staff %}
+ <a href="{% url 'admin_dashboard' %}" class="btn btn-neon"><i
+ class="bi bi-speedometer2 me-2"></i>Admin Dashboard</a>
+ {% else %}
+ <a href="{% url 'upload_ecg' %}" class="btn btn-neon"><i class="bi bi-upload me-2"></i>Upload
+ ECG</a>
+ <a href="{% url 'user_dashboard' %}" class="btn btn-outline-neon"><i
+ class="bi bi-grid-1x2 me-2"></i>Dashboard</a>
+ {% endif %}
+ {% else %}
+ <a href="{% url 'register' %}" class="btn btn-neon"><i class="bi bi-person-plus me-2"></i>Get
+ Started</a>
+ <a href="{% url 'login' %}" class="btn btn-outline-neon"><i
+ class="bi bi-box-arrow-in-right me-2"></i>Login</a>
+ {% endif %}
+ </div>
+ </div>
+ <div class="col-lg-6 text-center" id="hero-visual">
+ <canvas id="heart-canvas-hero"></canvas>
+ <p style="color:var(--text-secondary);font-size:0.8rem;margin-top:0.8rem;">Interactive 3D Digital Twin
+ Heart — synchronized with patient ECG rhythm</p>
+ </div>
+ </div>
+ </div>
+</section>
+
+<!-- Features Section -->
+<section class="features-section">
+ <div class="container">
+ <div class="text-center mb-5">
+ <h2 style="font-size:2.2rem;font-weight:800;color:white;">System <span class="text-cyan">Capabilities</span>
+ </h2>
+ <p style="color:var(--text-secondary);max-width:550px;margin:0.8rem auto 0;">A complete end-to-end pipeline
+ from ECG signal upload to 3D AR heart visualization</p>
+ </div>
+ <div class="row g-4">
+ <div class="col-md-6 col-lg-4">
+ <div class="feature-card">
+ <span class="feature-icon">🩺</span>
+ <div class="feature-title">ECG Signal Processing</div>
+ <div class="feature-desc">Automatic preprocessing, noise removal, normalization, and R-peak
+ detection using NeuroKit2 on uploaded ECG files (CSV/TXT/DAT).</div>
+ </div>
+ </div>
+ <div class="col-md-6 col-lg-4">
+ <div class="feature-card">
+ <span class="feature-icon">🧠</span>
+ <div class="feature-title">CNN Arrhythmia Detection</div>
+ <div class="feature-desc">1D Convolutional Neural Network classifies heartbeats into 5 classes:
+ Normal, Supraventricular, Ventricular, Fusion, and Unknown with 98%+ accuracy.</div>
+ </div>
+ </div>
+ <div class="col-md-6 col-lg-4">
+ <div class="feature-card">
+ <span class="feature-icon">🔍</span>
+ <div class="feature-title">Grad-CAM Explainability</div>
+ <div class="feature-desc">Gradient-weighted Class Activation Mapping shows exactly which ECG signal
+ segments drove the classification decision.</div>
+ </div>
+ </div>
+ <div class="col-md-6 col-lg-4">
+ <div class="feature-card">
+ <span class="feature-icon">💓</span>
+ <div class="feature-title">Digital Twin Heart</div>
+ <div class="feature-desc">Patient-specific 3D heart model generated for every ECG, beating at the
+ exact detected heart rate with the affected region highlighted in red.</div>
+ </div>
+ </div>
+ <div class="col-md-6 col-lg-4">
+ <div class="feature-card">
+ <span class="feature-icon">🥽</span>
+ <div class="feature-title">Augmented Reality View</div>
+ <div class="feature-desc">View the patient's Digital Twin heart in real 3D space using WebXR/AR.js.
+ Rotate, zoom, and inspect the affected arrhythmia region.</div>
+ </div>
+ </div>
+ <div class="col-md-6 col-lg-4">
+ <div class="feature-card">
+ <span class="feature-icon">📊</span>
+ <div class="feature-title">Medical Dashboard</div>
+ <div class="feature-desc">Dual-role system with separate Patient and Admin modules. Admins get full
+ visualization access including Grad-CAM heatmaps and 3D heart analysis.</div>
+ </div>
+ </div>
+ </div>
+
+ <!-- Workflow -->
+ <div class="row mt-6 g-4 align-items-start" style="margin-top:4rem;">
+ <div class="col-lg-5">
+ <h3 style="font-weight:800;color:white;margin-bottom:1.5rem;">System <span
+ class="text-purple">Workflow</span></h3>
+ <div class="workflow-step">
+ <div class="step-num">1</div>
+ <div class="step-content">
+ <h6>ECG Upload</h6>
+ <p>Patient or doctor uploads ECG file (CSV/TXT/DAT)</p>
+ </div>
+ </div>
+ <div class="workflow-step">
+ <div class="step-num">2</div>
+ <div class="step-content">
+ <h6>Signal Processing</h6>
+ <p>Filtering, normalization, R-peak detection, segmentation</p>
+ </div>
+ </div>
+ <div class="workflow-step">
+ <div class="step-num">3</div>
+ <div class="step-content">
+ <h6>CNN Classification</h6>
+ <p>Deep learning model classifies arrhythmia type</p>
+ </div>
+ </div>
+ <div class="workflow-step">
+ <div class="step-num">4</div>
+ <div class="step-content">
+ <h6>Grad-CAM Heatmap</h6>
+ <p>Explainable AI highlights decision-driving signal regions</p>
+ </div>
+ </div>
+ <div class="workflow-step">
+ <div class="step-num">5</div>
+ <div class="step-content">
+ <h6>3D Heart Visualization</h6>
+ <p>Digital twin beats at patient's detected heart rate</p>
+ </div>
+ </div>
+ <div class="workflow-step">
+ <div class="step-num">6</div>
+ <div class="step-content">
+ <h6>AR Inspection</h6>
+ <p>Admin views 3D heart in augmented reality space</p>
+ </div>
+ </div>
+ </div>
+ <div class="col-lg-7">
+ <div class="card p-4">
+ <h5 class="text-cyan mb-3"><i class="bi bi-bar-chart-fill me-2"></i>Arrhythmia → Heart Region
+ Mapping</h5>
+ <table class="table table-hover mb-0">
+ <thead>
+ <tr>
+ <th>Class</th>
+ <th>Type</th>
+ <th>Heart Region</th>
+ <th>Color</th>
+ </tr>
+ </thead>
+ <tbody>
+ <tr>
+ <td><span class="status-badge cls-N">N</span></td>
+ <td>Normal Beat</td>
+ <td>Normal Rhythm</td>
+ <td><span style="color:#00ff66">●</span> Green</td>
+ </tr>
+ <tr>
+ <td><span class="status-badge cls-S">S</span></td>
+ <td>Supraventricular</td>
+ <td>Left / Right Atrium</td>
+ <td><span style="color:#ffaa00">●</span> Amber</td>
+ </tr>
+ <tr>
+ <td><span class="status-badge cls-V">V</span></td>
+ <td>Ventricular</td>
+ <td>Left / Right Ventricle</td>
+ <td><span style="color:#ff3355">●</span> Red</td>
+ </tr>
+ <tr>
+ <td><span class="status-badge cls-F">F</span></td>
+ <td>Fusion Beat</td>
+ <td>AV Node</td>
+ <td><span style="color:#9966ff">●</span> Purple</td>
+ </tr>
+ <tr>
+ <td><span class="status-badge cls-Q">Q</span></td>
+ <td>Unknown</td>
+ <td>—</td>
+ <td><span style="color:#aaaacc">●</span> Gray</td>
+ </tr>
+ </tbody>
+ </table>
+ </div>
+ </div>
+ </div>
+ </div>
+</section>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r134/three.min.js"></script>
+<script>
+ // ---- 3D Heart on Homepage ----
+ (function () {
+ const canvas = document.getElementById('heart-canvas-hero');
+ if (!canvas) return;
+ const W = canvas.clientWidth ||500, H = canvas.clientHeight ||400;
+ const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+ renderer.setSize(W, H);
+ renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+
+ const scene = new THREE.Scene();
+ const camera = new THREE.PerspectiveCamera(45, W / H, 0.1, 100);
+ camera.position.set(0, 0, 5);
+
+ // Lighting
+ const ambient = new THREE.AmbientLight(0x334466, 1.5);
+ scene.add(ambient);
+ const pointCyan = new THREE.PointLight(0x00ffe7, 3, 20);
+ pointCyan.position.set(3, 3, 3);
+ scene.add(pointCyan);
+ const pointPurple = new THREE.PointLight(0x9966ff, 2, 20);
+ pointPurple.position.set(-3, -2, 2);
+ scene.add(pointPurple);
+ const pointRed = new THREE.PointLight(0xff3355, 1.5, 15);
+ pointRed.position.set(0, -3, 1);
+ scene.add(pointRed);
+
+ // Build a stylized heart from spheres & cone
+ const heartGroup = new THREE.Group();
+
+ function makeSphere(x, y, z, r, color, emissive = 0x000000) {
+ const geo = new THREE.SphereGeometry(r, 32, 32);
+ const mat = new THREE.MeshPhongMaterial({ color, emissive, transparent: true, opacity: 0.95, shininess: 120 });
+ const mesh = new THREE.Mesh(geo, mat);
+ mesh.position.set(x, y, z);
+ return mesh;
+ }
+
+ // Left ventricle (large)
+ const lv = makeSphere(-0.4, -0.3, 0, 0.9, 0xcc1133, 0x440011);
+ lv.name = 'LeftVentricle';
+ heartGroup.add(lv);
+ // Right ventricle
+ const rv = makeSphere(0.4, -0.3, 0, 0.75, 0xcc1133, 0x440011);
+ rv.name = 'RightVentricle';
+ heartGroup.add(rv);
+ // Left atrium
+ const la = makeSphere(-0.6, 0.5, 0, 0.55, 0xaa2255, 0x330011);
+ la.name = 'LeftAtrium';
+ heartGroup.add(la);
+ // Right atrium
+ const ra = makeSphere(0.6, 0.5, 0, 0.55, 0xaa2255, 0x330011);
+ ra.name = 'RightAtrium';
+ heartGroup.add(ra);
+ // AV Node
+ const av = makeSphere(0, 0.1, 0.2, 0.22, 0x9944dd, 0x220044);
+ av.name = 'AVNode';
+ heartGroup.add(av);
+ // Aorta
+ const aortaGeo = new THREE.CylinderGeometry(0.18, 0.22, 0.7, 12);
+ const aortaMat = new THREE.MeshPhongMaterial({ color: 0xff2255, emissive: 0x330000, shininess: 80 });
+ const aorta = new THREE.Mesh(aortaGeo, aortaMat);
+ aorta.position.set(-0.2, 1.1, 0);
+ aorta.rotation.z = 0.2;
+ heartGroup.add(aorta);
+
+ // Outer glow wireframe
+ const glowGeo = new THREE.SphereGeometry(1.35, 16, 16);
+ const glowMat = new THREE.MeshBasicMaterial({ color: 0x00ffe7, wireframe: true, transparent: true, opacity: 0.07 });
+ const glow = new THREE.Mesh(glowGeo, glowMat);
+ heartGroup.add(glow);
+
+ scene.add(heartGroup);
+
+ // Particle ring
+ const particleGeo = new THREE.BufferGeometry();
+ const pCount = 200;
+ const pPos = new Float32Array(pCount * 3);
+ for (let i = 0; i < pCount; i++) {
+ const angle = (i / pCount) * Math.PI * 2;
+ const r = 1.8 + Math.random() * 0.6;
+ pPos[i * 3] = Math.cos(angle) * r;
+ pPos[i * 3 + 1] = (Math.random() - 0.5) * 2;
+ pPos[i * 3 + 2] = Math.sin(angle) * r;
+ }
+ particleGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
+ const particleMat = new THREE.PointsMaterial({ color: 0x00ffe7, size: 0.04, transparent: true, opacity: 0.6 });
+ const particles = new THREE.Points(particleGeo, particleMat);
+ scene.add(particles);
+
+ // Heartbeat animation
+ let clock = new THREE.Clock();
+ let bpm = 72;
+ let heartbeatInterval = 60 / bpm;
+
+ function animate() {
+ requestAnimationFrame(animate);
+ const t = clock.getElapsedTime();
+ const phase = (t % heartbeatInterval) / heartbeatInterval;
+ let scale = 1.0;
+ // Realistic heartbeat: quick expand then relax
+ if (phase < 0.12) scale = 1 + 0.12 * Math.sin(phase / 0.12 * Math.PI);
+ else if (phase < 0.22) scale = 1 + 0.06 * Math.sin((phase - 0.12) / 0.1 * Math.PI);
+ else scale = 1.0;
+
+ heartGroup.scale.setScalar(scale);
+ heartGroup.rotation.y = t * 0.4;
+ heartGroup.rotation.x = Math.sin(t * 0.3) * 0.1;
+ particles.rotation.y = -t * 0.15;
+ glow.material.opacity = 0.04 + 0.06 * scale;
+ renderer.render(scene, camera);
+ }
+ animate();
+
+ // Resize
+ window.addEventListener('resize', () => {
+ const w = canvas.clientWidth, h = canvas.clientHeight;
+ renderer.setSize(w, h);
+ camera.aspect = w / h;
+ camera.updateProjectionMatrix();
+ });
+ })();
+
+ // GSAP hero animations
+ gsap.registerPlugin(ScrollTrigger);
+ gsap.from('#hero-text > *', { opacity: 0, y: 40, duration: 0.8, stagger: 0.15, ease: 'power3.out', delay: 0.2 });
+ gsap.from('#hero-visual', { opacity: 0, scale: 0.92, duration: 1, ease: 'power3.out', delay: 0.4 });
+ gsap.from('.feature-card', {
+ scrollTrigger: { trigger: '.features-section', start: 'top 80%' },
+ opacity: 0, y: 50, duration: 0.7, stagger: 0.1, ease: 'power3.out'
+ });
+ gsap.from('.workflow-step', {
+ scrollTrigger: { trigger: '.workflow-step', start: 'top 85%' },
+ opacity: 0, x: -30, duration: 0.6, stagger: 0.1, ease: 'power2.out'
+ });
+</script>
+{% endblock %}

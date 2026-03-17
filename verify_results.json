@@ -1,0 +1,7 @@
+[
+    "normal_ecg.png                 -> Predicted: S (Expected: N) | Region: left_atrium | Confidence: 1.00",
+    "atrial_arrhythmia_svt_ecg.png  -> Predicted: S (Expected: S) | Region: left_atrium | Confidence: 1.00",
+    "ventricular_arrhythmia_ecg.png -> Predicted: V (Expected: V) | Region: left_ventricle | Confidence: 1.00",
+    "fusion_beat_ecg.png            -> Predicted: F (Expected: F) | Region: av_node | Confidence: 0.92",
+    "unknown_beat_ecg.png           -> Predicted: Q (Expected: Q) | Region: normal | Confidence: 1.00"
+]
